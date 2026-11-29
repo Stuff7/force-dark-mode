@@ -7,8 +7,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build:dev": "NODE_ENV=development node --experimental-strip-types build.ts",
-    "build": "node --experimental-strip-types build.ts"
+    "build:dev": "node --experimental-strip-types build.ts --dev",
+    "build": "node --experimental-strip-types build.ts",
+    "check": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/firefox-webext-browser": "^143.0.0",

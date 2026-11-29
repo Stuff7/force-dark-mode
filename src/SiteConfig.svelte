@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    Config,
+    type Config,
     fetchBrowserStorage,
     getConfig,
     getInvertConfigPreset,

@@ -9,17 +9,17 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "allowUnusedLabels": true,
     "outDir": "dist",
     "sourceMap": true,
     "noImplicitThis": true,
-    "baseUrl": ".",
     "paths": {
       "dark-mode/*": ["./src/*"]
     },
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["firefox-webext-browser"]
+    "types": ["firefox-webext-browser", "node"]
   },
   "include": ["src/**/*", "*.d.ts", "*.ts"],
   "exclude": ["dist", "node_modules", "**/node_modules/*"]

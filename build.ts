@@ -1,12 +1,10 @@
 import path from "path";
-import fs from "fs";
+import fs from "fs/promises";
 import { compile, type CompileOptions } from "svelte/compiler";
-import { cp } from "node:fs/promises";
 import { escapeCSS } from "./src/utils.ts";
 import { spawn } from "child_process";
 
-const isDev =
-  process.env.NODE_ENV === "development" || process.argv.includes("--dev");
+const isDev = process.argv.includes("--dev");
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, "src");
@@ -28,7 +26,6 @@ const CONFIG = {
           "--drop:console",
           "--drop:debugger",
           "--legal-comments=none",
-          '--define:process.env.NODE_ENV="production"',
         ],
     filesToBuild: ["background.ts", "content.ts", "popup.ts"],
   },
@@ -62,51 +59,8 @@ const CONFIG = {
   },
 };
 
-function rmrf(dir: string) {
-  fs.rmSync(BUILD, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
-}
-
-async function copyPublicContents() {
-  if (!fs.existsSync(PUBLIC)) return;
-
-  const entries = fs.readdirSync(PUBLIC);
-  await Promise.all(
-    entries.map(async (entry) => {
-      const srcPath = path.join(PUBLIC, entry);
-      const destPath = path.join(BUILD, entry);
-      await cp(srcPath, destPath, { recursive: true, force: true });
-    }),
-  );
-
-  console.log(`✅ Copied contents of public folder to build`);
-}
-
-async function getAllSvelteFiles(dir: string) {
-  const files: string[] = [];
-
-  async function walk(currentDir: string) {
-    const entries = await fs.promises.readdir(currentDir, {
-      withFileTypes: true,
-    });
-
-    for (const entry of entries) {
-      const fullPath = path.join(currentDir, entry.name);
-
-      if (entry.isDirectory()) {
-        await walk(fullPath);
-      } else if (entry.isFile() && entry.name.endsWith(".svelte")) {
-        files.push(fullPath);
-      }
-    }
-  }
-
-  await walk(dir);
-  return files;
-}
-
 async function compileSvelteFile(path: string) {
-  const source = await fs.promises.readFile(path, "utf8");
+  const source = await fs.readFile(path, "utf8");
   const { js, warnings } = compile(source, {
     filename: path,
     generate: "client",
@@ -129,17 +83,47 @@ async function compileSvelteFile(path: string) {
   return js.code;
 }
 
-async function buildScripts() {
-  const svelteFiles = await getAllSvelteFiles(SRC);
-  const ogFilePostfix = ".og";
+async function compileSvelteFiles(dir: string) {
+  const promises: Promise<void>[] = [];
 
-  await Promise.all(
-    svelteFiles.map(async (file) => {
-      const compiledJS = await compileSvelteFile(file);
-      await fs.promises.rename(file, file + ogFilePostfix);
-      await fs.promises.writeFile(file, compiledJS);
+  async function walk(currentDir: string) {
+    const entries = await fs.readdir(currentDir, {
+      withFileTypes: true,
+    });
+
+    for (const entry of entries) {
+      const fullPath = path.join(currentDir, entry.name);
+
+      if (entry.isDirectory()) {
+        await walk(fullPath);
+      } else if (entry.isFile() && entry.name.endsWith(".svelte")) {
+        promises.push(
+          new Promise(async (res) => {
+            const compiledJS = await compileSvelteFile(fullPath);
+            await fs.writeFile(dir + fullPath.slice(SRC.length), compiledJS);
+            res();
+          }),
+        );
+      }
+    }
+  }
+
+  await walk(SRC);
+
+  return promises;
+}
+
+async function buildScripts() {
+  const tmpDir = path.join(ROOT, "tmp");
+  await fs.mkdir(tmpDir);
+  await Promise.all([
+    fs.cp(PUBLIC, BUILD, { recursive: true, force: true }),
+    fs.cp(SRC, tmpDir, {
+      recursive: true,
+      filter: (f) => !f.endsWith(".svelte"),
     }),
-  );
+    ...(await compileSvelteFiles(tmpDir)),
+  ]);
 
   const css = runCommand(
     "tailwindcss",
@@ -159,7 +143,7 @@ async function buildScripts() {
     await Promise.all(
       CONFIG.esbuild.filesToBuild.map(async (input) => {
         const args = [
-          path.join(SRC, input),
+          path.join(tmpDir, input),
           "--bundle",
           `--outfile=${path.join(BUILD, input.replace(/\.ts$/, ".js"))}`,
           "--platform=browser",
@@ -171,16 +155,11 @@ async function buildScripts() {
         ];
 
         await runCommand("esbuild", args);
-
         console.log(`✅ Built ${input}`);
       }),
     );
   } finally {
-    Promise.all(
-      svelteFiles.map(async (file) => {
-        await fs.promises.rename(file + ogFilePostfix, file);
-      }),
-    );
+    await fs.rm(tmpDir, { recursive: true, force: true });
   }
 
   await buildCss(await css);
@@ -190,14 +169,14 @@ async function buildCss(css: string) {
   await Promise.all(
     CONFIG.tailwind.out.map(async (file) => {
       if (file.isReplacing) {
-        let content = await fs.promises.readFile(file.path, "utf8");
+        let content = await fs.readFile(file.path, "utf8");
         content = content.replace(
           '/* @import "tailwindcss"; */',
           escapeCSS(css),
         );
-        await fs.promises.writeFile(file.path, content);
+        await fs.writeFile(file.path, content);
       } else {
-        await fs.promises.writeFile(file.path, css);
+        await fs.writeFile(file.path, css);
       }
 
       console.log(
@@ -208,9 +187,9 @@ async function buildCss(css: string) {
 }
 
 async function packageExtension() {
-  const files = fs
-    .readdirSync(BUILD)
-    .filter((f) => f !== CONFIG.extension.filename);
+  const files = await fs
+    .readdir(BUILD)
+    .then((d) => d.filter((f) => f !== CONFIG.extension.filename));
 
   await runCommand("bsdtar", [
     "-C",
@@ -286,8 +265,9 @@ export async function runCommand(
 async function runBuild() {
   const msg = "🎉 Build complete";
   console.time(msg);
-  rmrf(BUILD);
-  await Promise.all([copyPublicContents(), buildScripts()]);
+  await fs.rm(BUILD, { recursive: true, force: true });
+  await fs.mkdir(BUILD, { recursive: true });
+  await buildScripts();
   await packageExtension();
   console.timeEnd(msg);
 }
