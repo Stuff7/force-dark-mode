@@ -37,6 +37,22 @@ const shadowRoot = shadowHost.attachShadow({ mode: "open" });
 shadowRoot.innerHTML = `
   <style>
     /* @import "tailwindcss"; */
+    :host {
+      --spacing: 4px;
+      --text-xs: 0.75em;
+      --text-sm: 0.875em;
+      --text-base: 1em;
+      --text-lg: 1.125em;
+      --text-xl: 1.25em;
+      --text-2xl: 1.5em;
+      --text-3xl: 1.875em;
+      --text-4xl: 2.25em;
+      --text-5xl: 3em;
+      --text-6xl: 3.75em;
+      --text-7xl: 4.5em;
+      --text-8xl: 6em;
+      --text-9xl: 8em;
+    }
   </style>
 `;
 
