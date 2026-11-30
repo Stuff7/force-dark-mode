@@ -146,7 +146,7 @@ export function buildDarkModeCSS(
   } = config.css;
 
   const blacklist = [
-    ...(preserveImages ? ["img", "picture", "video", "canvas"] : []),
+    ...(preserveImages ? ["img", "picture", "video"] : []),
     ...excludeSelectors,
   ];
 
