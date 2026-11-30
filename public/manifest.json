@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Dark Mode",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "description": "Invert site colors.",
   "permissions": ["storage", "<all_urls>"],
   "background": {

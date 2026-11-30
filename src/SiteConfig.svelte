@@ -21,6 +21,7 @@
   let userPreset = getDefaultConfig();
   let firstRun = true;
   let cfg = $state(userPreset);
+  let useSnapPoints = $state(true);
 
   fetchBrowserStorage("configs").then((r) => {
     storedConfigs = r.configs;
@@ -40,16 +41,48 @@
 
   const sliders: {
     label: string;
-    key: keyof Config["css"];
+    key: keyof Omit<Config["css"], "preserveImages">;
     min: number;
     max: number;
     unit?: string;
+    snapPoints: number[];
   }[] = [
-    { label: "Inversion Amount", key: "invert", min: 0, max: 100 },
-    { label: "Brightness", key: "brightness", min: 50, max: 150 },
-    { label: "Contrast", key: "contrast", min: 50, max: 150 },
-    { label: "Hue Rotate", key: "hueRotate", min: 0, max: 360, unit: "°" },
-    { label: "Saturation", key: "saturation", min: 0, max: 200 },
+    {
+      label: "Inversion Amount",
+      key: "invert",
+      min: 0,
+      max: 100,
+      snapPoints: [],
+    },
+    {
+      label: "Brightness",
+      key: "brightness",
+      min: 50,
+      max: 150,
+      snapPoints: [100],
+    },
+    {
+      label: "Contrast",
+      key: "contrast",
+      min: 50,
+      max: 150,
+      snapPoints: [100],
+    },
+    {
+      label: "Hue Rotate",
+      key: "hueRotate",
+      min: 0,
+      max: 360,
+      unit: "°",
+      snapPoints: [90, 180, 270],
+    },
+    {
+      label: "Saturation",
+      key: "saturation",
+      min: 0,
+      max: 200,
+      snapPoints: [100],
+    },
   ];
 
   const presets: { name: string; apply: () => Config; class?: string }[] = [
@@ -62,17 +95,61 @@
     { name: "Ultra Dim", apply: getUltraDimPreset },
     { name: "Reset", apply: () => userPreset, class: "primary" },
   ];
+
+  function snap(value: number, points: number[], threshold: number) {
+    for (const point of points) {
+      if (Math.abs(value - point) <= threshold) return point;
+    }
+    return value;
+  }
 </script>
 
 <div class="w-full max-w-sm font-sans space-y-2">
   <h2 class="text-bg text-lg font-semibold bg-gray-100">✏️ Per Site Config</h2>
+  <label class="flex items-center gap-2">
+    <input type="checkbox" bind:checked={useSnapPoints} />
+    <span class="cursor-pointer text-gray-300 text-xs font-normal">
+      Use slider snap points
+    </span>
+  </label>
 
   {#each sliders as s}
     <label class="grid grid-cols-[1fr_auto] gap-y-1 gap-x-2 items-center">
       <div class="text-gray-300 font-medium text-xs col-span-2">
         {s.label}
       </div>
-      <input type="range" bind:value={cfg.css[s.key]} min={s.min} max={s.max} />
+      <div class="relative w-full flex">
+        <input
+          class="z-1"
+          type="range"
+          min={s.min}
+          max={s.max}
+          value={cfg.css[s.key]}
+          oninput={(ev) => {
+            if (useSnapPoints) {
+              const snapped = snap(
+                +ev.currentTarget.value,
+                s.snapPoints,
+                Math.ceil((s.max - s.min) / 25),
+              );
+              cfg.css[s.key] = snapped;
+              ev.currentTarget.value = String(snapped);
+            } else {
+              cfg.css[s.key] = +ev.currentTarget.value;
+            }
+          }}
+        />
+        {#if useSnapPoints}
+          {#each s.snapPoints as point}
+            {@const pct = (point - s.min) / (s.max - s.min)}
+            <div
+              class="pointer-events-none absolute h-5 w-[2px] top-0 bg-gray-700 -translate-x-1/2"
+              style:left="calc({pct} * (100% - 16px) + 8px)"
+              style:bottom="-2px"
+            ></div>
+          {/each}
+        {/if}
+      </div>
       <label class="min-w-10 text-right text-gray-400 text-xs font-medium">
         <input
           class="text-right w-[3ch] focus:outline-0 focus:text-amber-500 focus:font-bold"

@@ -145,10 +145,16 @@ export function buildDarkModeCSS(
     preserveImages,
   } = config.css;
 
-  const blacklistSelectors = [
-    ...(preserveImages ? ["img", "picture", "video", "iframe"] : []),
+  const blacklist = [
+    ...(preserveImages ? ["img", "picture", "video", "canvas"] : []),
     ...excludeSelectors,
-  ].join(", ");
+  ];
+
+  const isBlacklist = `:is(${blacklist.join(", ")})`;
+
+  const unnestedBlacklist = blacklist
+    .map((selector) => `${selector}:not(${isBlacklist} ${isBlacklist})`)
+    .join(", ");
 
   return `
     html {
@@ -161,12 +167,13 @@ export function buildDarkModeCSS(
       !important;
     }
 
-    ${blacklistSelectors} {
+    ${unnestedBlacklist} {
       filter:
         invert(${invert}%)
         contrast(${(100 / contrast) * 100}%)
         saturate(${(100 / saturation) * 100}%)
         hue-rotate(${-hueRotate}deg)
+        brightness(${(100 / brightness) * 100}%)
       !important;
     }
   `;
