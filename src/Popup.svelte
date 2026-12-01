@@ -27,13 +27,13 @@
   const urlID = urlToID(url);
 
   let configIsVisible = $state(false);
-  let sitesText = $state(props.sites.join("\n\n"));
+  let sitesText = $state(props.sites.join("\n"));
   let blacklist = $state(props.blacklist);
   let shortcutStatus = $state(`Toggle with: (${initialShortcut})`);
   let blacklistStatus = $state("");
   let sitesStatus = $state("");
 
-  let isDarkModeOn = $derived(sitesText.split("\n\n").includes(urlID));
+  let isDarkModeOn = $derived(sitesText.split("\n").includes(urlID));
 
   let listeningForShortcut = false;
 
@@ -62,7 +62,7 @@
 
   onStorageChange((changes) => {
     if (changes.sites) {
-      sitesText = changes.sites.newValue.join("\n\n");
+      sitesText = changes.sites.newValue.join("\n");
     }
   });
 
